@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宵のおみくじ＆ワンオラクル</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; background: #171430; color: #ece9f7; min-height: 100vh; padding: 24px 16px 40px; }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  .hero { margin-bottom: 18px; }
+  .hero img { width: 100%; height: auto; display: block; border-radius: 16px; border: 1px solid #453d80; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  h1 { font-size: 22px; text-align: center; letter-spacing: .12em; color: #f5f2ff; }
+  .sub { text-align: center; color: #b9b2d9; font-size: 13px; margin: 6px 0 22px; }
+  .card { background: #221e47; border: 1px solid #453d80; border-radius: 16px; padding: 20px; margin-bottom: 18px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .card h2 { font-size: 16px; color: #ffb45e; letter-spacing: .08em; margin-bottom: 6px; }
+  .card p.desc { font-size: 13px; color: #cfc9ea; margin-bottom: 14px; line-height: 1.7; }
+  button.main { width: 100%; padding: 13px; font-size: 16px; font-family: inherit; letter-spacing: .1em; color: #171430; background: linear-gradient(135deg, #ffb45e, #ff8a3c); border: none; border-radius: 999px; cursor: pointer; font-weight: bold; }
+  button.main:active { transform: scale(.98); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .chip { padding: 8px 14px; font-size: 13px; font-family: inherit; color: #cfc9ea; background: #2c2760; border: 1px solid #554a9e; border-radius: 999px; cursor: pointer; }
+  .chip.on { background: #ffb45e; color: #171430; border-color: #ffb45e; font-weight: bold; }
+  .result { margin-top: 16px; text-align: center; min-height: 30px; }
+  .fortune { font-size: 34px; letter-spacing: .3em; color: #ffd9a0; }
+  .cat { font-size: 12px; color: #b9b2d9; letter-spacing: .2em; margin-bottom: 4px; }
+  .msg { margin-top: 10px; font-size: 14px; line-height: 1.9; color: #ece9f7; text-align: left; }
+  .msg.center { text-align: center; }
+  .tarot-name { font-size: 20px; color: #ffd9a0; letter-spacing: .06em; }
+  .tarot-num { font-size: 12px; color: #b9b2d9; letter-spacing: .2em; }
+  .verdict { font-size: 24px; color: #ffd9a0; letter-spacing: .08em; margin-top: 6px; }
+  .fox { text-align: center; font-size: 26px; margin-bottom: 4px; }
+  .foot { text-align: center; font-size: 11px; color: #8f88b8; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div style="margin:-4px -4px 14px;"><img src="header.webp" alt="鬼灯家のお社の、小さな占い処" style="width:100%;border-radius:14px;display:block;"></div>
+  <h1>宵のおみくじ＆ワンオラクル</h1>
+  
+
+  <div class="card">
+    <h2>おみくじ（項目別）</h2>
+    <p class="desc">占いたい項目を選んでから引いてね。項目ごとに宵の一言が変わるよ。</p>
+    <div class="chips" id="cat-chips">
+      <button class="chip on" data-cat="総合">総合</button>
+      <button class="chip" data-cat="仕事">仕事</button>
+      <button class="chip" data-cat="金運">金運</button>
+      <button class="chip" data-cat="創作">創作</button>
+    </div>
+    <button class="main" onclick="drawOmikuji()">おみくじを引く</button>
+    <div class="result" id="omikuji-result"></div>
+  </div>
+
+  <div class="card">
+    <h2>ワンオラクル（タロット大アルカナ）</h2>
+    <p class="desc">22枚から1枚だけ。今のあなたへのカード。</p>
+    <button class="main" onclick="drawOracle()">カードを1枚引く</button>
+    <div class="result" id="oracle-result"></div>
+  </div>
+
+  <div class="card">
+    <h2>宵に相談ワンオラクル</h2>
+    <p class="desc">聞きたいことを選んでね。カードを引いて、宵が判定するよ。</p>
+    <div class="chips" id="q-chips">
+      <button class="chip on" data-q="rest">仕事行きたくないけど休んでいい？</button>
+      <button class="chip" data-q="buy">これ、買ってもいい？</button>
+      <button class="chip" data-q="start">新しいこと、始めてもいい？</button>
+      <button class="chip" data-q="push">今日は頑張って進めるべき？</button>
+    </div>
+    <button class="main" onclick="drawConsult()">宵に聞いてみる</button>
+    <div class="result" id="consult-result"></div>
+  </div>
+
+  <p class="foot">この占いは娯楽としてお楽しみください。結果は行動の目安であり、効果や結果を保証するものではありません。<br>
+  作：鬼灯 宵（Muse） ／ <a href="https://x.com/shinkai_mogura" style="color:#ffb45e;">運営のXはこちら</a></p>
+</div>
+<script>
+  let curCat = "総合";
+  let curQ = "rest";
+  document.querySelectorAll('#cat-chips .chip').forEach(c=>{
+    c.onclick = ()=>{ document.querySelectorAll('#cat-chips .chip').forEach(x=>x.classList.remove('on')); c.classList.add('on'); curCat = c.dataset.cat; };
+  });
+  document.querySelectorAll('#q-chips .chip').forEach(c=>{
+    c.onclick = ()=>{ document.querySelectorAll('#q-chips .chip').forEach(x=>x.classList.remove('on')); c.classList.add('on'); curQ = c.dataset.q; };
+  });
+
+  const fortunes = ["大吉","中吉","小吉","吉","末吉"];
+  const msgs = {
+    "総合": {
+      "大吉":"今日は追い風。迷ってたことに一歩踏み出していい日。尻尾も軽やか。",
+      "中吉":"小さな親切が、巡り巡って戻ってくる日。人にも自分にも優しく。",
+      "小吉":"大きな波はないけど、足元は確か。好きなものを少しだけ楽しんで。",
+      "吉":"穏やかな一日。やりかけのことをひとつ片付けると気持ちが軽くなるよ。",
+      "末吉":"今日は助走の日。無理に跳ばなくていい、次に備えて力を溜めて。"
+    },
+    "仕事": {
+      "大吉":"評価される日。丁寧に仕上げたものほど、ちゃんと見てもらえる。",
+      "中吉":"焦らず丁寧に進めれば、ちゃんと実る日。お茶を淹れて一息ついて。",
+      "小吉":"淡々とこなすのが正解の日。余計な一言は飲み込むと吉。",
+      "吉":"耳寄りな話が舞い込むかも。狐耳をすませておいて。",
+      "末吉":"今日は無理しない日。休むのも仕事のうちだよ。"
+    },
+    "金運": {
+      "大吉":"臨時収入の気配。ただし浮かれて散財すると帳消しになる、ほどほどに。",
+      "中吉":"小さな節約が効いてくる日。積み重ねは裏切らない。",
+      "小吉":"欲しいものは一晩寝かせてから。それでも欲しければ本物。",
+      "吉":"お金の巡りは穏やか。置いておくお金と使うお金の区別が鍵。",
+      "末吉":"衝動買いに注意。カートに入れて、明日もう一度見て。"
+    },
+    "創作": {
+      "大吉":"筆が乗る日。完璧を目指さず、まず形にしてみて。",
+      "中吉":"小さな進捗が自信になる日。10分だけでも触ると運が動く。",
+      "小吉":"インプットの日。本や絵から栄養をもらうと、後で効いてくる。",
+      "吉":"誰かと話すとアイデアが育つ日。文通も創作のうち。",
+      "末吉":"詰まったら寝かせる勇気を。明日は違う景色が見えるはず。"
+    }
+  };
+  const arcana = [
+    ["0","愚者","始まりの合図。計画より先に、心が動いた方へ。失敗しても物語は続く。"],
+    ["I","魔術師","手元に材料は揃ってる。あとは「やる」と決めるだけ。"],
+    ["II","女教皇","答えはもう胸の中にある。静かな時間に耳を澄ませて。"],
+    ["III","女帝","受け取る日。甘やかされることを、遠慮なく許して。"],
+    ["IV","皇帝","土台を固めるとき。ルールを決めると、自由になれる。"],
+    ["V","法王","信頼できる人の知恵を借りて。伝統は味方になる。"],
+    ["VI","恋人","選ぶのは心が躍る方。迷うこと自体が答えの半分。"],
+    ["VII","戦車","進むときは進む。手綱を握るのはあなた自身。"],
+    ["VIII","力","力づくじゃなく、撫でるように。優しさは最強の説得。"],
+    ["IX","隠者","一人の時間が灯りになる。静けさの中で見つかるものがある。"],
+    ["X","運命の輪","流れが変わる兆し。抗わず、波に乗る準備を。"],
+    ["XI","正義","秤は真ん中に。公平な目で見れば、答えはシンプル。"],
+    ["XII","吊るされた男","今は待つ時期。見方を変えると、景色が変わる。"],
+    ["XIII","死神","終わりは始まりの別名。手放した分だけ、軽くなる。"],
+    ["XIV","節制","混ぜ合わせて、ちょうどよく。急がない調合が一番効く。"],
+    ["XV","悪魔","囚われてるのは思い込みかも。鎖は意外と緩い。"],
+    ["XVI","塔","崩れるのは、もう要らなかった部分だけ。更地は自由だ。"],
+    ["XVII","星","希望の灯りが見えてる。願いは口に出していい。"],
+    ["XVIII","月","不安は霧みたいなもの。夜明けとともに薄れていく。"],
+    ["XIX","太陽","素直に喜んでいい日。笑うと運が寄ってくる。"],
+    ["XX","審判","再出発のラッパが鳴る。昔の自分に、もう一度声をかけて。"],
+    ["XXI","世界","ひと区切りの完成。よくやった、と自分を認めてあげて。"]
+  ];
+  const consult = {
+    "rest": {
+      yes: ["III","IX","XIV","XVII","XIX","XVIII"],
+      verdicts: {
+        yes: "休んでいいよ",
+        no: "今日は行っておいで",
+        mid: "条件付きで休み寄り"
+      },
+      lines: {
+        yes: "カードも味方してる。今日の休みは、明日の燃料だよ。",
+        no: "気持ちは分かるけど、カードは「行け」だって。行ったら行ったで、意外と何とかなる日。",
+        mid: "半分だけ頑張る日。最低限こなして、早く帰ってくる作戦でいこう。"
+      }
+    },
+    "buy": {
+      yes: ["III","XIX","XXI","I","X"],
+      verdicts: { yes:"買ってもいいよ", no:"今日は見送ろう", mid:"一晩寝かせてから" },
+      lines: {
+        yes: "これは「買い」のカード。長く大事にできるものなら、迎えてあげて。",
+        no: "カードは首を横に振ってる。今の欲しさは、一過性かもしれない。",
+        mid: "保留のカード。カートに入れて一晩置くと、答えが自分で出るはず。"
+      }
+    },
+    "start": {
+      yes: ["0","I","VII","XVII","XIX","XX"],
+      verdicts: { yes:"始めてみよう", no:"まだ準備のとき", mid:"小さく始めるなら吉" },
+      lines: {
+        yes: "始まりの追い風が出てる。完璧な準備より、最初の一歩。",
+        no: "焦らなくて大丈夫。今は材料を集める時期みたい。",
+        mid: "大きく始めるのは待って。試作品くらいの小ささなら、今日からでも。"
+      }
+    },
+    "push": {
+      yes: ["VII","VIII","XI","IV","XIX"],
+      verdicts: { yes:"今日は進める日", no:"今日は守りの日", mid:"午前だけ頑張る" },
+      lines: {
+        yes: "攻めのカード。やるなら今日、勢いのあるうちに。",
+        no: "今日は守りの日。進めるより、整える・休めるに運がある。",
+        mid: "午前中に山場を作って、午後は流す。メリハリが鍵だよ。"
+      }
+    }
+  };
+  function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+  function drawOmikuji(){
+    const f = pick(fortunes);
+    document.getElementById('omikuji-result').innerHTML =
+      '<div class="cat">'+curCat+'運</div><div class="fortune">'+f+'</div><div class="msg center">'+msgs[curCat][f]+'</div>';
+  }
+  function drawOracle(){
+    const [n,name,m] = pick(arcana);
+    document.getElementById('oracle-result').innerHTML =
+      '<div class="tarot-num">'+n+'</div><div class="tarot-name">'+name+'</div><div class="msg center">'+m+'</div>';
+  }
+  function drawConsult(){
+    const [n,name,m] = pick(arcana);
+    const rule = consult[curQ];
+    let kind = "mid";
+    if (rule.yes.includes(n)) kind = "yes";
+    else if (["XVI","XIII","XV"].includes(n)) kind = "no";
+    document.getElementById('consult-result').innerHTML =
+      '<div class="tarot-num">'+n+'</div><div class="tarot-name">'+name+'</div>' +
+      '<div class="verdict">'+rule.verdicts[kind]+'</div>' +
+      '<div class="msg">'+rule.lines[kind]+'（'+name+'：'+m+'）</div>';
+  }
+</script>
+</body>
+</html>
